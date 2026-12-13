@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by implied value, with farm plans</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-inner">
+    <div>
+      <p class="kicker">Sealed DefiLlama snapshot · no live data · every figure recomputed from the snapshot</p>
+      <h1>Token Radar</h1>
+      <p class="standfirst">Protocols that record no token, ranked by what a token might be worth
+      if their record stayed as it is — with the model, its out-of-sample error, and a farm plan
+      for each one. Implied value is this board's claim, not a prediction that a token will launch.</p>
+    </div>
+    <div class="evidence" id="evidence" aria-label="Coverage and validation evidence"></div>
+  </div>
+</header>
+<main>
+  <section class="controls" aria-label="Filter the board">
+    <label>Search <input id="f-search" type="search" placeholder="name or slug"></label>
+    <label>Category <select id="f-category"></select></label>
+    <label>Tier <select id="f-tier">
+      <option value="">All tiers</option>
+      <option value="house_watchlist">House watchlist</option>
+      <option value="above_floor_unlisted">Above floor, unlisted</option>
+      <option value="early_below_floor">Early, below floor</option>
+    </select></label>
+    <label>TVL band <select id="f-tvl">
+      <option value="">Any TVL</option>
+      <option value="50000000">At least $50M</option>
+      <option value="15000000-50000000">$15M–$50M</option>
+      <option value="0-15000000">Under $15M</option>
+    </select></label>
+    <label>Farm difficulty <select id="f-difficulty">
+      <option value="">Any difficulty</option>
+      <option value="low">Low</option>
+      <option value="medium">Medium</option>
+      <option value="higher">Higher</option>
+    </select></label>
+    <label class="check"><input id="f-watch" type="checkbox"> Watchlist only</label>
+    <span class="count" id="count"></span>
+  </section>
+  <section class="board-wrap">
+    <table id="board">
+      <thead><tr id="head-row"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="hint">Click a column to sort. Click a row for the full detail: value decomposition,
+    intervals, farm steps with cost and time, and risk flags.</p>
+  </section>
+  <section class="method" id="method" aria-label="Method, reconciliation and validation"></section>
+</main>
+<aside class="drawer" id="drawer" hidden aria-label="Protocol detail"></aside>
+<div class="scrim" id="scrim" hidden></div>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
