@@ -64,7 +64,32 @@ function copyFiles(from: string, to: string): string[] {
 }
 
 const dash = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
-const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
+
+// Screenshots ship as base64 text (screenshots/<name>.png.b64) because the
+// repository was populated through a text-only push route; decode them back
+// to the exact PNG bytes here. A plain .png in screenshots/ is copied as-is.
+function copyScreenshots(from: string, to: string): string[] {
+  if (!existsSync(from)) return [];
+  mkdirSync(to, { recursive: true });
+  const written: string[] = [];
+  for (const name of readdirSync(from).sort()) {
+    if (name.startsWith('.')) continue;
+    const path = join(from, name);
+    if (!statSync(path).isFile()) continue;
+    if (name.endsWith('.b64')) {
+      const target = name.slice(0, -'.b64'.length);
+      const bytes = Buffer.from(readFileSync(path, 'utf8').replace(/\s+/g, ''), 'base64');
+      writeFileSync(join(to, target), bytes);
+      written.push(target);
+    } else {
+      copyFileSync(path, join(to, name));
+      written.push(name);
+    }
+  }
+  return written;
+}
+
+const shots = copyScreenshots(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
   process.stderr.write(`token radar: screenshots/ holds ${shots.length} images: hand in 3 (board, detail, filtered)\n`);
   process.exit(1);

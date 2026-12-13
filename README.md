@@ -19,7 +19,10 @@ Node 22.18 or later, standard library only, no network:
 
 Outputs: `out/board.json`, `out/data.js`, `out/dashboard/`, `out/screenshots/`
 and `out/dossier.json`. Open `out/dashboard/index.html` in a browser; the page
-renders offline from `out/data.js`.
+renders offline from `out/data.js`. The three screenshots are stored in this
+repository as base64 text (`screenshots/*.png.b64`, a text-only push route
+populated the repo) and `main.ts` decodes them back to the exact PNG bytes
+in the output directory.
 
 ## Model in one paragraph
 
