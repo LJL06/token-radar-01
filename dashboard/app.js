@@ -39,7 +39,7 @@
       [R.watchlist_covered + ' / ' + R.watchlist_size, 'house watchlist covered', ''],
       [R.early_size, 'early protocols below the $50M floor', ''],
       [v.median_fold_error.toFixed(2) + '×', 'median leave-one-out fold error on ' + v.n + ' token peers — this market is noisy', 'warn'],
-      [Math.round(v.interval80_hit_rate * 100) + '%', 'of held-out peers land inside the 80% interval', 'warn'],
+      [Math.round(v.interval80_hit_rate * 100) + '%', 'of held-out peers land inside the 80% interval — its width is set from leave-one-out residuals so the label matches coverage', 'warn'],
     ];
     document.getElementById('evidence').innerHTML = stats.map(function (s) {
       return '<div class="stat ' + s[2] + '"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>';
@@ -88,7 +88,7 @@
         if (parts.length === 2 && (r.tvl_usd < Number(parts[0]) || r.tvl_usd >= Number(parts[1]))) return false;
       }
       if (state.search) {
-        var hay = (r.name + ' ' + r.slug).toLowerCase();
+        var hay = (r.name + ' ' + r.slug + ' ' + (r.category || '') + ' ' + r.chains.join(' ')).toLowerCase();
         if (hay.indexOf(state.search.toLowerCase()) === -1) return false;
       }
       return true;
@@ -166,6 +166,7 @@
       ['Age', r.age_days === null ? '—' : r.age_days + ' days'],
       ['Calibration peers', r.calibration_peers + ' in category'],
       ['Category offset', (r.category_offset >= 0 ? '+' : '') + r.category_offset.toFixed(2) + ' log'],
+      ['Peer median multiple', R.calibration.median_multiple_of_tvl.toFixed(2) + '× TVL across ' + R.calibration.n + ' token peers'],
     ];
     drawer.innerHTML =
       '<button class="close" id="drawer-close">Close ✕</button>'
@@ -243,7 +244,9 @@
       + '<p>Leave-one-out, refitting every fold: median fold error ' + v.median_fold_error.toFixed(2)
       + '×, 75th percentile ' + v.p75_fold_error.toFixed(2) + '×, 50% interval hit '
       + Math.round(v.interval50_hit_rate * 100) + '%, 80% interval hit '
-      + Math.round(v.interval80_hit_rate * 100) + '%. That is the honest precision of this board: '
+      + Math.round(v.interval80_hit_rate * 100) + '%. Interval half-widths are the 50th and 80th '
+      + 'percentiles of those held-out residuals, not of the in-sample fit, so the labels match '
+      + 'held-out coverage. That is the honest precision of this board: '
       + 'use the ranking and the intervals, not the point value.</p></div>'
       + '<div class="card"><h2>Category offsets</h2>'
       + '<p>Log points added per category, with the number of calibration peers behind each. '

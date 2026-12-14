@@ -18,8 +18,13 @@
 // lower multiple, and the board shows the term rather than hiding it.
 //
 // Validation is leave-one-out on the calibration pool, refitting every fold.
-// The errors are large because this market is noisy; the dashboard prints
-// them on the first screen instead of quoting a friendlier number.
+// The interval half-widths are set from those leave-one-out residuals
+// (conformal style), not from in-sample residuals: in-sample widths
+// under-covered held-out peers (the nominal 80% interval caught only about
+// three quarters of them), so the board's intervals are widened until the
+// held-out coverage matches the label. The errors are still large because
+// this market is noisy; the dashboard prints them on the first screen
+// instead of quoting a friendlier number.
 
 export interface Protocol {
   slug: string;
@@ -133,8 +138,6 @@ interface Fit {
   b: number;
   c: number;
   offsets: Record<string, { n: number; raw_median_residual: number; offset: number }>;
-  half50: number;
-  half80: number;
 }
 
 /** Solve a small dense linear system by Gauss-Jordan with partial pivoting. */
@@ -185,11 +188,10 @@ function fit(pool: Protocol[], asOfMs: number): Fit {
       offset: clamp(shrunk, -CATEGORY_OFFSET_CAP, CATEGORY_OFFSET_CAP),
     };
   }
-  const absRes = residuals.map(Math.abs);
-  return { a, b, c, offsets, half50: quantile(absRes, 0.5), half80: quantile(absRes, 0.8) };
+  return { a, b, c, offsets };
 }
 
-function predict(model: Fit, p: Protocol, asOfMs: number) {
+function predict(model: Fit, p: Protocol, asOfMs: number, half50: number, half80: number) {
   const [, lnTvl, age] = features(p, asOfMs);
   const category = model.offsets[p.category ?? '(none)']?.offset ?? 0;
   const growthPct = clamp(p.change_7d ?? 0, -60, 120);
@@ -202,8 +204,8 @@ function predict(model: Fit, p: Protocol, asOfMs: number) {
     category_offset: category,
     growth_pct_clamped: growthPct,
     contributions: { size, age: agePart, category, growth },
-    interval50: [implied * Math.exp(-model.half50), implied * Math.exp(model.half50)] as [number, number],
-    interval80: [implied * Math.exp(-model.half80), implied * Math.exp(model.half80)] as [number, number],
+    interval50: [implied * Math.exp(-half50), implied * Math.exp(half50)] as [number, number],
+    interval80: [implied * Math.exp(-half80), implied * Math.exp(half80)] as [number, number],
   };
 }
 
@@ -274,6 +276,106 @@ const PLAYBOOKS: Record<string, string[]> = {
     'Provide liquidity on both sides of a liquid market if the venue allows it',
     'Keep a trading history over months; one lucky week is not a track record',
   ],
+  'Staking Pool': [
+    'Stake the native asset through the pool and keep the position delegated across snapshots',
+    'Choose a validator or operator with a clean uptime record rather than the highest headline yield',
+    'Compound rewards back into the stake instead of claiming them to a cold wallet',
+  ],
+  'Liquidity Manager': [
+    'Deposit into a managed liquidity vault on a major pair and hold through several range rebalances',
+    'Compare net fees after the manager cut against providing the same liquidity yourself',
+    'Keep the position open across volatile weeks; managers earn their record in those weeks',
+  ],
+  'Restaking': [
+    'Restake through the protocol with an operator whose slashing terms you have read in full',
+    'Split across two operators instead of concentrating the whole position with one',
+    'Track withdrawal queues and unbonding periods before sizing the position up',
+  ],
+  'Farm': [
+    'Stake in the core farm pool rather than the highest-APY promotional pool',
+    'Compound rewards on a weekly rhythm so the position shows a continuous history',
+    'Watch emissions schedules; a farm paying mostly in its own rewards dilutes fast',
+  ],
+  'Leveraged Farming': [
+    'Open a small leveraged position only after modelling the liquidation price in a drawdown',
+    'Keep collateral headroom well above the minimum at all times, not just at entry',
+    'Close or deleverage into strength rather than letting the position ride a crash',
+  ],
+  'Stablecoin Wrapper': [
+    'Verify what backs the wrapped stablecoin and how redemption works before depositing',
+    'Hold the wrapped position and use it in one lending or DEX venue inside the ecosystem',
+    'Size it as counterparty exposure, not as cash, until redemption is proven under stress',
+  ],
+  'Dual-Token Stablecoin': [
+    'Read how the two tokens split stability and upside before holding either side',
+    'Hold the stable side through at least one full rebalancing or epoch cycle',
+    'Check liquidity depth on both tokens; thin exit liquidity is the main risk here',
+  ],
+  'Anchor BTC': [
+    'Verify the custodian and proof-of-reserves arrangement behind the anchored BTC first',
+    'Hold the anchored position and use it as collateral in one ecosystem venue',
+    'Test a small redemption back to BTC before committing real size',
+  ],
+  'Decentralized BTC': [
+    'Understand the mint and redeem mechanism and who can pause it before depositing BTC',
+    'Hold the decentralized BTC position across several weekly snapshots',
+    'Test a small redemption end to end so the exit path is proven, not assumed',
+  ],
+  'CeDeFi': [
+    'Check which parts are custodial and what the withdrawal terms say in writing',
+    'Keep only working capital on the platform, never long-term savings',
+    'Use the core product weekly so the account shows a genuine usage history',
+  ],
+  'CDP Manager': [
+    'Delegate a small CDP position to the manager and watch how it handles the collateral ratio',
+    'Set conservative automation thresholds so rebalancing never courts liquidation',
+    'Review the manager fee against managing the position yourself each month',
+  ],
+  'Collateral Markets': [
+    'Supply collateral to a core market and keep utilization exposure modest',
+    'Borrow a small amount so both sides of your account show activity',
+    'Monitor oracle sources for your collateral asset; oracle failure is the tail risk',
+  ],
+  'OTC Marketplace': [
+    'Complete any identity checks the venue requires before placing a first trade',
+    'Place small regular orders instead of one large trade, and keep records of each fill',
+    'Verify settlement and custody terms for every counterparty arrangement you use',
+  ],
+  'Payments': [
+    'Use the payment product for real small transfers on a weekly rhythm',
+    'Keep a working balance in the account between payments instead of emptying it',
+    'Check fees and limits in your region; payment products differ sharply by jurisdiction',
+  ],
+  'Governance Incentives': [
+    'Hold the governance position and vote in every proposal while you hold it',
+    'Delegate only to a delegate whose voting record you can inspect publicly',
+    'Read proposals before voting; blind voting is visible on-chain and counts against you',
+  ],
+  'Insurance': [
+    'Buy a small cover policy on a protocol you actually use, and read the exclusions',
+    'If you stake in the underwriting pool, size it as risk capital that can be claimed',
+    'Track claims history; a protocol that never pays claims is not insurance',
+  ],
+  'Crypto Card Issuer': [
+    'Order the card only after checking fees, limits and supported countries in writing',
+    'Use the card for regular small spending so the account shows genuine activity',
+    'Keep the funding balance topped up rather than loading it once and abandoning it',
+  ],
+  'Uncollateralized Lending': [
+    'Lend only an amount you can afford to lose; there is no collateral behind these loans',
+    'Spread across several borrowers or pools instead of one maximum-yield loan',
+    'Check default history and recovery process before increasing size',
+  ],
+  'Interest Rate Derivatives': [
+    'Trade small size on the main rate markets to build a regular history',
+    'Understand settlement and margin rules before holding a position over a rate decision',
+    'Keep collateral deposited between sessions instead of withdrawing it each time',
+  ],
+  'Indexes': [
+    'Hold the index token through at least one full rebalance cycle of its constituents',
+    'Check the management fee and tracking difference against holding the basket yourself',
+    'Verify redemption into the underlying assets works before sizing up',
+  ],
 };
 const DEFAULT_PLAYBOOK = [
   'Use the core product with a small position first and confirm how activity is tracked',
@@ -336,17 +438,23 @@ export function buildRadar(snap: Snapshot) {
   const model = fit(calibration, asOfMs);
 
   // Leave-one-out: refit without each calibration protocol, then predict it.
-  const loo = calibration.map((p, i) => {
-    const pred = predict(fit(calibration.filter((_, j) => j !== i), asOfMs), p, asOfMs);
-    return {
-      slug: p.slug,
-      fold_error: Math.max(pred.implied / p.mcap_usd!, p.mcap_usd! / pred.implied),
-      in50: p.mcap_usd! >= pred.interval50[0] && p.mcap_usd! <= pred.interval50[1],
-      in80: p.mcap_usd! >= pred.interval80[0] && p.mcap_usd! <= pred.interval80[1],
-    };
+  // The held-out log residuals set the interval half-widths, so the printed
+  // 50% / 80% labels match held-out coverage instead of in-sample fit.
+  const looImplied = calibration.map((p, i) => {
+    const held = fit(calibration.filter((_, j) => j !== i), asOfMs);
+    return predict(held, p, asOfMs, 0, 0).implied;
   });
+  const looAbsLog = calibration.map((p, i) => Math.abs(Math.log(looImplied[i]! / p.mcap_usd!)));
+  const half50 = quantile(looAbsLog, 0.5);
+  const half80 = quantile(looAbsLog, 0.8);
+  const loo = calibration.map((p, i) => ({
+    slug: p.slug,
+    fold_error: Math.max(looImplied[i]! / p.mcap_usd!, p.mcap_usd! / looImplied[i]!),
+    in50: looAbsLog[i]! <= half50,
+    in80: looAbsLog[i]! <= half80,
+  }));
   const validation = {
-    method: 'leave-one-out on the calibration pool, refit per fold',
+    method: 'leave-one-out on the calibration pool, refit per fold; interval half-widths set from the held-out residuals',
     n: loo.length,
     median_fold_error: median(loo.map((r) => r.fold_error)),
     p75_fold_error: quantile(loo.map((r) => r.fold_error), 0.75),
@@ -358,7 +466,7 @@ export function buildRadar(snap: Snapshot) {
   const board: BoardRow[] = classified
     .filter((c) => c.bucket === 'board')
     .map(({ p }) => {
-      const pred = predict(model, p, asOfMs);
+      const pred = predict(model, p, asOfMs, half50, half80);
       const { age_days, risk_flags } = riskFlags(p, snap, watchlist, model, asOfMs);
       return {
         rank: 0,
@@ -405,6 +513,7 @@ export function buildRadar(snap: Snapshot) {
     calibration: {
       definition: 'token recorded, mcap_usd > 0, category not derivative',
       n: calibration.length,
+      median_multiple_of_tvl: median(calibration.map((p) => p.mcap_usd! / p.tvl_usd)),
       token_recorded_total: snap.protocols.filter(hasToken).length,
       token_recorded_no_positive_mcap: snap.protocols.filter((p) => hasToken(p) && !(p.mcap_usd !== null && p.mcap_usd > 0)).length,
     },
@@ -414,7 +523,8 @@ export function buildRadar(snap: Snapshot) {
       growth_weight: GROWTH_WEIGHT,
       category_shrink_k: CATEGORY_SHRINK_K,
       category_offset_cap: CATEGORY_OFFSET_CAP,
-      interval_half_width_log: { p50: model.half50, p80: model.half80 },
+      interval_half_width_log: { p50: half50, p80: half80 },
+      interval_calibration: 'half-widths are the 50th/80th percentiles of leave-one-out absolute log residuals, so held-out coverage matches the label',
       category_offsets: model.offsets,
     },
     validation,
